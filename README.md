@@ -7,6 +7,22 @@ you can toggle what appears in the menu bar and drag to reorder.
 Runs entirely on public macOS APIs plus unprivileged IOKit/SMC reads — **no
 helper process, no sudo, no password prompt**.
 
+## Install
+
+Download the latest `HealthBar.zip` from
+[Releases](../../releases), unzip, and move **Health Bar.app** to
+`/Applications`.
+
+macOS will refuse to open it the first time. The app is signed only ad-hoc,
+not with a paid Apple Developer ID, so Gatekeeper quarantines it on download.
+Clear the flag once and it opens normally from then on:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Health Bar.app"
+```
+
+Requires macOS 13 or later, Apple silicon.
+
 ## Build and run
 
 Two commands, one for iteration and one for daily use:

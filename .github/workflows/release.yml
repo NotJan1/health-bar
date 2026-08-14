@@ -1,0 +1,64 @@
+name: Release
+
+# Tagging a version builds the app and attaches a downloadable zip to a
+# GitHub Release. Nothing is signed with a Developer ID, so the zip carries
+# only an ad-hoc signature — see the Gatekeeper note in the release body.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Build app bundle
+        run: ./scripts/build-app.sh release
+
+      # ditto rather than `zip`: it preserves bundle structure, resource forks
+      # and the code signature, which plain zip mangles.
+      - name: Package
+        run: |
+          cd build
+          ditto -c -k --keepParent "Health Bar.app" "HealthBar.zip"
+          shasum -a 256 HealthBar.zip
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ github.ref_name }}"
+          cat > notes.md <<'NOTES'
+          ## Install
+
+          1. Download `HealthBar.zip` below and unzip it.
+          2. Move **Health Bar.app** to `/Applications`.
+          3. **First launch only:** macOS will refuse to open it, because the
+             app is not signed with a paid Apple Developer ID. Clear the
+             quarantine flag, then open it normally:
+
+          ```bash
+          xattr -dr com.apple.quarantine "/Applications/Health Bar.app"
+          ```
+
+          Requires macOS 13 or later on an Apple silicon Mac.
+
+          ## Notes
+
+          Health Bar reads sensors through unprivileged IOKit calls, so it
+          never asks for a password and runs no helper process.
+          NOTES
+
+          gh release create "$VERSION" \
+            --title "$VERSION" \
+            --notes-file notes.md \
+            build/HealthBar.zip
