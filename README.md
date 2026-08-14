@@ -162,6 +162,37 @@ Note the artwork is a square illustration rather than the rounded-square shape
 Apple uses for Mac app icons, so it will look slightly unlike its neighbours in
 the Dock. Masking it to the standard shape would be a small change if wanted.
 
+## Signing for distribution
+
+`build-app.sh` applies an ad-hoc signature, which is only valid on the machine
+that produced it. Anyone downloading that build has to clear the quarantine
+flag by hand (see Install).
+
+With a paid Apple Developer Program membership the app can be signed and
+notarised properly, and then it opens on any Mac with no warning at all:
+
+```bash
+./scripts/notarize.sh
+```
+
+The script's header documents the one-time setup — creating the Developer ID
+Application certificate, generating an app-specific password, and storing the
+notary credentials with `notarytool store-credentials`. In outline it:
+
+1. Re-signs the bundle with the Developer ID and the **hardened runtime**
+   (`--options runtime`), which notarisation requires. Health Bar needs no
+   entitlements: it neither JITs nor loads unsigned libraries, and the
+   hardened runtime does not restrict IOKit reads.
+2. Submits the zip to Apple and waits for the result.
+3. Staples the ticket to the `.app` — a zip cannot be stapled — so first
+   launch works even offline.
+4. Re-zips *after* stapling, so the distributed archive carries the ticket.
+
+To do this in CI instead, export the certificate as a `.p12`, base64-encode it,
+and store it alongside your Apple ID, team ID and app-specific password as
+repository secrets; the release workflow then imports it into a temporary
+keychain before signing.
+
 ## Verifying a build
 
 The menu bar can't be screenshotted without Screen Recording permission, so the
