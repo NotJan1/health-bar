@@ -16,7 +16,14 @@ CONFIG="${1:-debug}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$ROOT/build/Health Bar.app"
 BUNDLE_ID="com.healthbar.HealthBar"
-VERSION="1.0"
+# Derived from the git tag so a release and the version inside the bundle can
+# never disagree. Override for one-off builds with VERSION=1.2.3 ./build-app.sh
+if [ -z "${VERSION:-}" ]; then
+  VERSION="$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')"
+  # Untagged working build — deliberately not 1.0, so a dev build is never
+  # mistaken for a release.
+  [ -z "$VERSION" ] && VERSION="0.0.0"
+fi
 
 cd "$ROOT"
 

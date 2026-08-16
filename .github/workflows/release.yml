@@ -21,8 +21,10 @@ jobs:
       - name: Show toolchain
         run: swift --version
 
+      # Strip the leading "v" so the tag v1.2.3 becomes CFBundleShortVersionString
+      # 1.2.3, which is the format macOS expects.
       - name: Build app bundle
-        run: ./scripts/build-app.sh release
+        run: VERSION="${GITHUB_REF_NAME#v}" ./scripts/build-app.sh release
 
       # ditto rather than `zip`: it preserves bundle structure, resource forks
       # and the code signature, which plain zip mangles.
