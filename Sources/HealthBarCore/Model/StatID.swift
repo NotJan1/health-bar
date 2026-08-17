@@ -77,6 +77,56 @@ public enum StatID: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// The widest value this stat can render in the menu bar.
+    ///
+    /// Values are left-padded with figure spaces to this many characters, which
+    /// keeps a stat's slot the same width whether it reads "9%" or "100%".
+    /// Measuring these samples also pins the whole row's width, so stats whose
+    /// values are letters rather than digits — and so are not digit-width —
+    /// still cannot stretch the row and nudge neighbouring menu bar items.
+    public var menuBarWidestValue: String {
+        switch self {
+        case .cpuUsage, .cpuPerformanceCores, .cpuEfficiencyCores,
+             .gpuUsage, .memoryUsed, .batteryHealth:
+            return "100%"
+        case .cpuTemperature, .gpuTemperature:
+            return "100°"
+        case .memoryPressure:
+            return "WARN"
+        case .thermalState:
+            return "Fair"
+        case .swapUsed:
+            return "12.4 GB"
+        case .diskFree:
+            return "999 GB"
+        case .diskRead, .diskWrite:
+            return "12.3 MB/s"
+        case .networkDown, .networkUp:
+            return "12.3 Mbps"
+        case .fanSpeed:
+            return "9999 rpm"
+        case .batteryLevel:
+            return "100%+"
+        case .batteryTimeRemaining:
+            return "9h 59m"
+        case .batteryCycles:
+            return "9999"
+        case .powerDraw:
+            // A MacBook Pro under load draws over 100 W, so three digits.
+            return "100.9 W"
+        case .uptime:
+            return "99d 23h"
+        case .topProcessCPU:
+            // Process names are truncated to 10 characters by SystemProvider.
+            return "MMMMMMMMMM 100%"
+        case .topProcessMemory:
+            return "MMMMMMMMMM 999 MB"
+        }
+    }
+
+    /// Character width of this stat's menu bar slot.
+    public var menuBarSlot: Int { menuBarWidestValue.count }
+
     public var category: StatCategory {
         switch self {
         case .cpuUsage, .cpuPerformanceCores, .cpuEfficiencyCores, .cpuTemperature:

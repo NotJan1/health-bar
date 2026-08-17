@@ -101,6 +101,20 @@ public enum Format {
         String(format: "%.1f W", value)
     }
 
+    /// U+2007 FIGURE SPACE — by definition the width of a digit, and measured
+    /// to be exactly that in the system font (6.9932 pt, identical to "0").
+    /// An ordinary space is only 3.16 pt, which is why padding with one still
+    /// let the menu bar row change width as values grew.
+    public static let figureSpace = "\u{2007}"
+
+    /// Left-pads to `width` characters with figure spaces, right-aligning the
+    /// value so its digits keep a constant position and total width.
+    public static func padded(_ text: String, to width: Int) -> String {
+        let deficit = width - text.count
+        guard deficit > 0 else { return text }
+        return String(repeating: figureSpace, count: deficit) + text
+    }
+
     /// Trims a process name so one long executable path can't blow out the
     /// menu bar row.
     public static func truncate(_ text: String, to limit: Int) -> String {

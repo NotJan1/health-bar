@@ -175,6 +175,29 @@ enum Diagnostics {
             }
         }
 
+        // Width stability, checked with synthetic values rather than by
+        // generating real load to make a number change digits.
+        let state0 = AppState.shared
+        let row = MenuBarRow(
+            stats: state0.preferences.menuBarStats,
+            limit: state0.settings.maxMenuBarStats,
+            showLabels: state0.settings.showStatLabels,
+            separator: state0.settings.separator.text,
+            fontSize: state0.settings.menuBarFontSize
+        )
+        // The row is drawn, so the invariant that matters is the rendered image
+        // width: it must not move as values change digits.
+        emit("\n=== row width (drawn image) ===")
+        var widths: Set<CGFloat> = []
+        for probe in ["1%", "9%", "10%", "99%", "100%", "–", "8.3 Kbps"] {
+            let image = row.image(readings: { _ in probe })
+            widths.insert(image.size.width)
+            emit(String(format: "  every value = %-9@ -> %.1f pt", probe, image.size.width))
+        }
+        emit(widths.count == 1
+             ? "  ✓ constant across all probes"
+             : "  !! width varies: \(widths.sorted())")
+
         emit("\n=== key equivalents ===")
         if let menu = NSApp.mainMenu {
             emit("  mainMenu has \(menu.items.count) top-level item(s): \(menu.items.map { $0.title.isEmpty ? "<untitled>" : $0.title }.joined(separator: ", "))")
@@ -225,7 +248,7 @@ enum Diagnostics {
 
         for cycle in 1...cycles {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            emit("\n--- sample \(cycle) ---")
+            emit("\n--- sample \(cycle) --- status item width: \(statusItemWidth.map(String.init) ?? "?")")
             for stat in state.preferences.order {
                 let reading = state.engine.reading(for: stat)
                 let marker = state.preferences.isVisible(stat) ? "*" : " "

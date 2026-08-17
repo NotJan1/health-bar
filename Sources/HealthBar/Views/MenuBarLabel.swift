@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import HealthBarCore
 
 /// The compact row shown in the menu bar itself.
@@ -20,25 +21,22 @@ struct MenuBarLabel: View {
         if preferences.menuBarStats.isEmpty {
             Image(systemName: "gauge.with.dots.needle.33percent")
         } else {
-            Text(rowText)
-                .font(.system(size: settings.menuBarFontSize, weight: .regular).monospacedDigit())
+            // A drawn image, not Text: MenuBarExtra ignores .frame and
+            // .monospacedDigit on its label, so text-based layout resized the
+            // status item every time a digit changed and nudged neighbouring
+            // menu bar items. See MenuBarRow.image(readings:).
+            Image(nsImage: row.image(readings: { engine.reading(for: $0).compactText }))
         }
     }
 
-    private var rowText: String {
-        let stats = preferences.menuBarStats
-        // Beyond this the row starts crowding other menu bar items, so extra
-        // stats collapse into a "+N" marker instead of overflowing.
-        let shown = stats.prefix(settings.maxMenuBarStats)
-
-        var parts = shown.map { stat in
-            let value = engine.reading(for: stat).compactText
-            return settings.showStatLabels ? "\(stat.menuBarAbbreviation) \(value)" : value
-        }
-        let overflow = stats.count - shown.count
-        if overflow > 0 { parts.append("+\(overflow)") }
-
-        return parts.joined(separator: settings.separator.text)
+    private var row: MenuBarRow {
+        MenuBarRow(
+            stats: preferences.menuBarStats,
+            limit: settings.maxMenuBarStats,
+            showLabels: settings.showStatLabels,
+            separator: settings.separator.text,
+            fontSize: settings.menuBarFontSize
+        )
     }
 }
 

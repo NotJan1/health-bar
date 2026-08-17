@@ -46,7 +46,11 @@ public final class BatteryProvider: StatProvider {
         let charging = (battery["IsCharging"] as? Bool) ?? false
         let onAC = (battery["ExternalConnected"] as? Bool) ?? false
 
-        let suffix = charging ? " ⚡︎" : (onAC ? " ⏻" : "")
+        // ASCII "+" rather than a bolt glyph: the menu bar pads values to a
+        // fixed character width using figure spaces, which are digit-width, and
+        // a symbol of some other width would defeat that. The full state is
+        // spelled out in the detail line instead.
+        let suffix = charging ? "+" : ""
         let state = charging ? "charging" : (onAC ? "on power adapter" : "on battery")
 
         return StatReading(compact: "\(current)%\(suffix)", detail: "\(current)% · \(state)")
