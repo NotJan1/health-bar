@@ -182,7 +182,8 @@ enum Diagnostics {
             stats: state0.preferences.menuBarStats,
             limit: state0.settings.maxMenuBarStats,
             showLabels: state0.settings.showStatLabels,
-            separator: state0.settings.separator.text,
+            separatorGlyph: state0.settings.separator.glyph,
+            spacing: state0.settings.menuBarStatSpacing,
             fontSize: state0.settings.menuBarFontSize
         )
         // The row is drawn, so the invariant that matters is the rendered image
@@ -216,7 +217,7 @@ enum Diagnostics {
 
         emit("\n=== settings ===")
         emit("appearance=\(state.settings.appearance.rawValue) refresh=\(state.settings.refreshRate.rawValue) temp=\(state.settings.temperatureUnit.rawValue) net=\(state.settings.networkUnit.rawValue)")
-        emit("menuBar: labels=\(state.settings.showStatLabels) sep=\(state.settings.separator.rawValue) size=\(state.settings.menuBarFontSize) max=\(state.settings.maxMenuBarStats)")
+        emit("menuBar: labels=\(state.settings.showStatLabels) sep=\(state.settings.separator.rawValue) spacing=\(state.settings.menuBarStatSpacing) size=\(state.settings.menuBarFontSize) max=\(state.settings.maxMenuBarStats)")
         emit("power: onAC=\(state.power.isOnACPower) lowPowerMode=\(state.power.isLowPowerMode)")
         emit("refresh: chosen=\(state.settings.refreshRate.rawValue) effective=\(state.effectiveRefreshRate.rawValue) reason=\(state.refreshOverrideReason ?? "none") multiplier=\(RuntimeSettings.refreshMultiplier)")
         // Read-only: never registers a login item as a side effect of a check.

@@ -86,19 +86,21 @@ public enum SeparatorStyle: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .space: return "Space"
+        case .space: return "None"
         case .bullet: return "Bullet ·"
         case .pipe: return "Pipe |"
         case .slash: return "Slash /"
         }
     }
 
-    public var text: String {
+    /// The character drawn between stats. Empty means the gap alone separates
+    /// them; the gap itself is set by `menuBarStatSpacing`.
+    public var glyph: String {
         switch self {
-        case .space: return "  "
-        case .bullet: return " · "
-        case .pipe: return " | "
-        case .slash: return " / "
+        case .space: return ""
+        case .bullet: return "·"
+        case .pipe: return "|"
+        case .slash: return "/"
         }
     }
 }
@@ -152,6 +154,7 @@ public final class AppSettings: ObservableObject {
 
         menuBarFontSize = defaults.object(forKey: "menuBarFontSize") as? Double ?? Self.systemMenuBarFontSize
         maxMenuBarStats = defaults.object(forKey: "maxMenuBarStats") as? Int ?? 5
+        menuBarStatSpacing = defaults.object(forKey: "menuBarStatSpacing") as? Double ?? 10
         showStatLabels = defaults.object(forKey: "showStatLabels") as? Bool ?? true
         autoFastOnPower = defaults.object(forKey: "autoFastOnPower") as? Bool ?? false
         autoSaverInLowPower = defaults.object(forKey: "autoSaverInLowPower") as? Bool ?? true
@@ -220,6 +223,12 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(menuBarFontSize, forKey: "menuBarFontSize") }
     }
 
+    /// Points of gap between one stat and the next, either side of the
+    /// separator glyph when there is one.
+    @Published public var menuBarStatSpacing: Double {
+        didSet { defaults.set(menuBarStatSpacing, forKey: "menuBarStatSpacing") }
+    }
+
     /// How many stats render before the row collapses into a "+N" marker.
     @Published public var maxMenuBarStats: Int {
         didSet { defaults.set(maxMenuBarStats, forKey: "maxMenuBarStats") }
@@ -266,6 +275,7 @@ public final class AppSettings: ObservableObject {
         separator = .space
         menuBarFontSize = Self.systemMenuBarFontSize
         maxMenuBarStats = 5
+        menuBarStatSpacing = 10
         showStatLabels = true
         autoFastOnPower = false
         autoSaverInLowPower = true

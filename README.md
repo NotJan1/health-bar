@@ -97,7 +97,8 @@ Open with **⌘,**, the gear button at the bottom of the panel, or `⋯ › Sett
 
 **Menu Bar**
 - **Show stat labels** — `CPU 24%` versus just `24%`.
-- **Separator** — space, bullet, pipe, or slash between stats.
+- **Separator** — none, bullet, pipe, or slash, drawn centred between stats.
+- **Stat spacing** — 2–30 pt of gap between one stat and the next.
 - **Text size** — 10–18 pt, defaulting to the system menu bar size.
 - **Maximum stats** — anything beyond this collapses into a `+N` marker.
 

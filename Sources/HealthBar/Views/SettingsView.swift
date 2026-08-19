@@ -131,6 +131,15 @@ private struct MenuBarSettings: View {
                     }
                 }
 
+                LabeledContent("Stat spacing") {
+                    HStack {
+                        Slider(value: $settings.menuBarStatSpacing, in: 2...30, step: 1)
+                        Text(String(format: "%.0f pt", settings.menuBarStatSpacing))
+                            .font(.caption.monospacedDigit())
+                            .frame(width: 50, alignment: .trailing)
+                    }
+                }
+
                 LabeledContent("Text size") {
                     HStack {
                         Slider(value: $settings.menuBarFontSize, in: 10...18, step: 0.5)

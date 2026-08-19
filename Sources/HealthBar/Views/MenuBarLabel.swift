@@ -34,7 +34,8 @@ struct MenuBarLabel: View {
             stats: preferences.menuBarStats,
             limit: settings.maxMenuBarStats,
             showLabels: settings.showStatLabels,
-            separator: settings.separator.text,
+            separatorGlyph: settings.separator.glyph,
+            spacing: settings.menuBarStatSpacing,
             fontSize: settings.menuBarFontSize
         )
     }

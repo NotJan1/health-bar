@@ -10,19 +10,30 @@ import HealthBarCore
 struct MenuBarRow {
     let stats: [StatID]
     let showLabels: Bool
-    let separator: String
+    /// Character drawn between stats; empty means the gap alone separates them.
+    let separatorGlyph: String
+    /// Points of gap either side of the separator.
+    let spacing: CGFloat
     let fontSize: Double
 
     /// Beyond this the row crowds other menu bar items, so the remainder
     /// collapses into a "+N" marker.
-    init(stats: [StatID], limit: Int, showLabels: Bool, separator: String, fontSize: Double) {
+    init(
+        stats: [StatID], limit: Int, showLabels: Bool,
+        separatorGlyph: String, spacing: CGFloat, fontSize: Double
+    ) {
         let shown = Array(stats.prefix(limit))
         self.stats = shown
         self.overflow = stats.count - shown.count
         self.showLabels = showLabels
-        self.separator = separator
+        self.separatorGlyph = separatorGlyph
+        self.spacing = spacing
         self.fontSize = fontSize
     }
+
+    /// Total gap between two stats: the requested spacing, plus room for the
+    /// separator glyph when one is set.
+    var gutter: CGFloat { spacing + width(of: separatorGlyph) }
 
     let overflow: Int
 
@@ -36,7 +47,8 @@ struct MenuBarRow {
             showLabels ? "\(stat.menuBarAbbreviation) \(value(stat))" : value(stat)
         }
         if overflow > 0 { parts.append("+\(overflow)") }
-        return parts.joined(separator: separator)
+        let printable = separatorGlyph.isEmpty ? "  " : " \(separatorGlyph) "
+        return parts.joined(separator: printable)
     }
 
     /// Live values, each padded to its slot so digits keep a fixed position.
@@ -99,15 +111,16 @@ struct MenuBarRow {
     /// Returned as a template image so macOS tints it for a light or dark menu
     /// bar automatically.
     func image(readings: (StatID) -> String) -> NSImage {
-        let separatorWidth = width(of: separator)
-        let overflowText = overflow > 0 ? "\(separator)+\(overflow)" : ""
+        let gutterWidth = gutter
+        let overflowText = overflow > 0 ? "+\(overflow)" : ""
 
         // Values are resolved up front because the drawing handler below
         // escapes, and `readings` does not.
         let drawn = columns.map { (column: $0, value: readings($0.stat)) }
 
+        let gutters = CGFloat(max(0, columns.count - 1)) + (overflowText.isEmpty ? 0 : 1)
         let totalWidth = columns.reduce(0) { $0 + $1.width }
-            + separatorWidth * CGFloat(max(0, columns.count - 1))
+            + gutterWidth * gutters
             + width(of: overflowText)
 
         let height = Self.contentHeight
@@ -137,13 +150,29 @@ struct MenuBarRow {
                     at: NSPoint(x: x + item.column.labelWidth, y: baseline),
                     withAttributes: attributes
                 )
-                x += item.column.width + separatorWidth
+                x += item.column.width
+
+                // Draw the separator centred in the gutter that follows, except
+                // after the final column. Previously the gutter was advanced
+                // past but nothing was drawn into it, so every separator style
+                // looked identical.
+                let isLast = item.column.stat == drawn.last?.column.stat
+                if !isLast || !overflowText.isEmpty {
+                    if !separatorGlyph.isEmpty {
+                        let glyph = separatorGlyph as NSString
+                        let glyphWidth = glyph.size(withAttributes: attributes).width
+                        glyph.draw(
+                            at: NSPoint(x: x + (gutterWidth - glyphWidth) / 2, y: baseline),
+                            withAttributes: attributes
+                        )
+                    }
+                    x += gutterWidth
+                }
             }
 
             if !overflowText.isEmpty {
                 (overflowText as NSString).draw(
-                    at: NSPoint(x: x - separatorWidth, y: baseline),
-                    withAttributes: attributes
+                    at: NSPoint(x: x, y: baseline), withAttributes: attributes
                 )
             }
             return true
