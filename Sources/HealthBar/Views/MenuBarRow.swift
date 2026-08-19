@@ -58,8 +58,8 @@ struct MenuBarRow {
 
     // MARK: - Drawing
 
-    /// One stat's fixed column: a label, then a value right-aligned in a space
-    /// wide enough for that stat's largest possible value.
+    /// One stat's fixed column: a label, then a value in a space wide enough
+    /// for that stat's largest possible value.
     private struct Column {
         let stat: StatID
         let label: String
@@ -80,6 +80,13 @@ struct MenuBarRow {
         }
     }
 
+    /// Height of the drawn row.
+    ///
+    /// Kept under the menu bar's own thickness (22 pt): AppKit scales a status
+    /// item image down to fit, and an oversized image therefore renders the
+    /// text smaller than the font asks for.
+    static let contentHeight: CGFloat = 18
+
     /// Renders the row to an image.
     ///
     /// Drawn rather than laid out as SwiftUI text because `MenuBarExtra`
@@ -95,46 +102,52 @@ struct MenuBarRow {
         let separatorWidth = width(of: separator)
         let overflowText = overflow > 0 ? "\(separator)+\(overflow)" : ""
 
+        // Values are resolved up front because the drawing handler below
+        // escapes, and `readings` does not.
+        let drawn = columns.map { (column: $0, value: readings($0.stat)) }
+
         let totalWidth = columns.reduce(0) { $0 + $1.width }
             + separatorWidth * CGFloat(max(0, columns.count - 1))
             + width(of: overflowText)
 
-        // Menu bar content is ~18 pt tall; this leaves room for descenders.
-        let height = ceil(fontSize * 1.5)
+        let height = Self.contentHeight
         let size = NSSize(width: max(totalWidth, 1), height: height)
+        let font = self.font
 
-        let image = NSImage(size: size)
-        image.lockFocus()
+        // drawingHandler re-renders at the display's backing scale. lockFocus
+        // could bake a 1x bitmap that Retina then stretched, which read as thin
+        // and washed out.
+        let image = NSImage(size: size, flipped: false) { _ in
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: font,
+                .foregroundColor: NSColor.black // template: only alpha matters
+            ]
+            let baseline = (height - font.ascender + font.descender) / 2
 
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: NSColor.black // template: only alpha matters
-        ]
-        let baseline = (height - font.ascender + font.descender) / 2
+            var x: CGFloat = 0
+            for item in drawn {
+                (item.column.label as NSString).draw(
+                    at: NSPoint(x: x, y: baseline), withAttributes: attributes
+                )
+                // The value sits tight against its label, with the column's
+                // spare width trailing behind it. Right-aligning instead put
+                // that slack between the label and the number, which made the
+                // row look gappy and disconnected.
+                (item.value as NSString).draw(
+                    at: NSPoint(x: x + item.column.labelWidth, y: baseline),
+                    withAttributes: attributes
+                )
+                x += item.column.width + separatorWidth
+            }
 
-        var x: CGFloat = 0
-        for column in columns {
-            (column.label as NSString).draw(
-                at: NSPoint(x: x, y: baseline), withAttributes: attributes
-            )
-
-            // Right-align the value inside its column so digits stay put as the
-            // number grows.
-            let value = readings(column.stat) as NSString
-            let valueX = x + column.labelWidth + column.valueWidth
-                - ceil(value.size(withAttributes: attributes).width)
-            value.draw(at: NSPoint(x: valueX, y: baseline), withAttributes: attributes)
-
-            x += column.width + separatorWidth
+            if !overflowText.isEmpty {
+                (overflowText as NSString).draw(
+                    at: NSPoint(x: x - separatorWidth, y: baseline),
+                    withAttributes: attributes
+                )
+            }
+            return true
         }
-
-        if !overflowText.isEmpty {
-            (overflowText as NSString).draw(
-                at: NSPoint(x: x - separatorWidth, y: baseline), withAttributes: attributes
-            )
-        }
-
-        image.unlockFocus()
         image.isTemplate = true
         return image
     }

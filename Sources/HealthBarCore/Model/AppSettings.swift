@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Combine
 
@@ -149,7 +150,7 @@ public final class AppSettings: ObservableObject {
         refreshRate = Self.load(defaults, "refreshRate", default: RefreshRate.normal)
         separator = Self.load(defaults, "separator", default: SeparatorStyle.space)
 
-        menuBarFontSize = defaults.object(forKey: "menuBarFontSize") as? Double ?? 11
+        menuBarFontSize = defaults.object(forKey: "menuBarFontSize") as? Double ?? Self.systemMenuBarFontSize
         maxMenuBarStats = defaults.object(forKey: "maxMenuBarStats") as? Int ?? 5
         showStatLabels = defaults.object(forKey: "showStatLabels") as? Bool ?? true
         autoFastOnPower = defaults.object(forKey: "autoFastOnPower") as? Bool ?? false
@@ -208,6 +209,12 @@ public final class AppSettings: ObservableObject {
         didSet { save(separator, "separator") }
     }
 
+    /// The size macOS uses for its own menu bar text, so Health Bar matches
+    /// its neighbours by default instead of looking undersized beside them.
+    public static var systemMenuBarFontSize: Double {
+        Double(NSFont.menuBarFont(ofSize: 0).pointSize)
+    }
+
     /// Point size of the menu bar text.
     @Published public var menuBarFontSize: Double {
         didSet { defaults.set(menuBarFontSize, forKey: "menuBarFontSize") }
@@ -257,7 +264,7 @@ public final class AppSettings: ObservableObject {
         networkUnit = .bytes
         refreshRate = .normal
         separator = .space
-        menuBarFontSize = 11
+        menuBarFontSize = Self.systemMenuBarFontSize
         maxMenuBarStats = 5
         showStatLabels = true
         autoFastOnPower = false

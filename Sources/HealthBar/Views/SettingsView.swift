@@ -133,7 +133,7 @@ private struct MenuBarSettings: View {
 
                 LabeledContent("Text size") {
                     HStack {
-                        Slider(value: $settings.menuBarFontSize, in: 9...15, step: 0.5)
+                        Slider(value: $settings.menuBarFontSize, in: 10...18, step: 0.5)
                         Text(String(format: "%.1f pt", settings.menuBarFontSize))
                             .font(.caption.monospacedDigit())
                             .frame(width: 50, alignment: .trailing)
