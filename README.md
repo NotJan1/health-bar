@@ -129,7 +129,8 @@ SMC keys on Apple Silicon are undocumented and differ per chip generation, so
 Health Bar does not ship a per-chip key table. It enumerates the keys the SMC
 itself reports at startup and classifies them by family prefix (`Tp`/`Te`
 processor, `Tg` graphics, `TB*T` battery, `F*Ac` fan), keeping only keys that
-return a plausible reading.
+return a plausible reading. The one exception is the M3 generation, which reports
+its performance cores and graphics under `Tf`.
 
 Reading SMC keys needs no elevated privileges. Only *writing* them (fan control)
 does, and Health Bar never writes.
@@ -232,11 +233,11 @@ a few cycles, and exits. Useful env vars:
   distribution isn't possible for an app that reads sensors this way.
 - **Ad-hoc signed only.** Fine on the machine that built it. Sharing it with
   someone else would need a Developer ID signature and notarisation.
-- **Verified on an Apple M4 only.** It is not limited to that chip — the About
-  tab reports the chip it detected, it does not declare a requirement. Sensor
-  keys are enumerated from whatever SMC is present and the P/E core split comes
-  from the device tree, so no part of the app carries a per-chip table that
-  would need updating for a new generation.
+- **Verified on an Apple M4 only.** Sensor keys are enumerated from whatever SMC
+  is present and the P/E core split comes from the device tree, so other Apple
+  silicon should work. The M3 generation names its sensors differently; its
+  mapping follows the published [exelban/stats](https://github.com/exelban/stats)
+  key list and has not been checked on an M3.
 
 ## Attribution
 
