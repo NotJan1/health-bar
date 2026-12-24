@@ -94,11 +94,11 @@ public enum StatID: String, CaseIterable, Codable, Sendable {
         case .memoryPressure:
             return "WARN"
         case .thermalState:
-            return "Fair"
+            return "CRIT"
         case .swapUsed:
-            return "12.4 GB"
+            return "1023 MB"
         case .diskFree:
-            return "999 GB"
+            return "999 MB" // M is wider than G
         case .diskRead, .diskWrite:
             return "12.3 MB/s"
         case .networkDown, .networkUp:
@@ -108,14 +108,14 @@ public enum StatID: String, CaseIterable, Codable, Sendable {
         case .batteryLevel:
             return "100%+"
         case .batteryTimeRemaining:
-            return "9h 59m"
+            return "23h 59m"
         case .batteryCycles:
             return "9999"
         case .powerDraw:
             // A MacBook Pro under load draws over 100 W, so three digits.
             return "100.9 W"
         case .uptime:
-            return "99d 23h"
+            return "999d 23h"
         case .topProcessCPU:
             // Process names are truncated to 10 characters by SystemProvider.
             return "MMMMMMMMMM 100%"

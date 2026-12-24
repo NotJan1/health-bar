@@ -19,11 +19,13 @@ public enum Format {
         let units = ["B", "KB", "MB", "GB", "TB", "PB"]
         var value = abs(count)
         var index = 0
-        while value >= 1000, index < units.count - 1 {
+        // 999.5 rather than 1000: it would round to a fourth digit, which is
+        // wider than the menu bar column allows for.
+        while value >= 999.5, index < units.count - 1 {
             value /= 1000
             index += 1
         }
-        let decimals = (value < 10 && index > 0) ? 1 : 0
+        let decimals = (value < 9.95 && index > 0) ? 1 : 0
         return String(format: "%.\(decimals)f %@", value, units[index])
     }
 
@@ -38,11 +40,11 @@ public enum Format {
         let units = ["B", "KB", "MB", "GB", "TB"]
         var value = abs(count)
         var index = 0
-        while value >= 1024, index < units.count - 1 {
+        while value >= 1023.5, index < units.count - 1 {
             value /= 1024
             index += 1
         }
-        let decimals = (value < 10 && index > 2) ? 1 : 0
+        let decimals = (value < 9.95 && index > 2) ? 1 : 0
         return String(format: "%.\(decimals)f %@", value, units[index])
     }
 
@@ -61,11 +63,11 @@ public enum Format {
             let units = ["bps", "Kbps", "Mbps", "Gbps"]
             var value = bytesPerSecond * 8
             var index = 0
-            while value >= 1000, index < units.count - 1 {
+            while value >= 999.5, index < units.count - 1 {
                 value /= 1000
                 index += 1
             }
-            let decimals = (value < 10 && index > 0) ? 1 : 0
+            let decimals = (value < 9.95 && index > 0) ? 1 : 0
             return String(format: "%.\(decimals)f %@", value, units[index])
         }
     }

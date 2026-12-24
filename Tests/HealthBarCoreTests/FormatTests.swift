@@ -20,3 +20,12 @@ import Testing
         #expect(Format.duration(3 * 86_400 + 4 * 3600) == "3d 4h")
     }
 }
+
+@Suite struct RoundingTests {
+    @Test func roundsUpToTheNextUnit() {
+        #expect(Format.bytes(999_700_000) == "1.0 GB")
+        #expect(Format.bytes(999_400_000) == "999 MB")
+        #expect(Format.bytes(9_960_000) == "10 MB")
+        #expect(Format.memory(1023.7 * 1_048_576) == "1.0 GB")
+    }
+}
