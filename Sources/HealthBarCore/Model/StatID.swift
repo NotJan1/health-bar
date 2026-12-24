@@ -195,6 +195,9 @@ public struct StatReading: Equatable, Sendable {
     /// The neutral placeholder used when a sensor read fails (R6).
     public static let unavailable = StatReading(compact: nil, detail: nil)
 
+    /// The stat works, but it is a rate and only has its first sample so far.
+    public static let measuring = StatReading(compact: "…", detail: "Measuring…")
+
     public var compactText: String { compact ?? "–" }
     public var detailText: String { detail ?? "–" }
     public var isAvailable: Bool { compact != nil }

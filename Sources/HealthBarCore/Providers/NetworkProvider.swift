@@ -3,8 +3,7 @@ import Darwin
 
 public final class NetworkProvider: StatProvider {
     private let lock = NSLock()
-    private var previous: (down: Double, up: Double, time: Date)?
-    private var rates: (down: Double, up: Double) = (0, 0)
+    private var meter = RateMeter()
 
     public init() {
         _ = sampleRates()
@@ -13,59 +12,63 @@ public final class NetworkProvider: StatProvider {
     public var stats: [StatID] { [.networkDown, .networkUp] }
 
     public func read(_ id: StatID) -> StatReading {
-        let sample = sampleRates() ?? (0, 0)
         switch id {
-        case .networkDown: return StatReading(compact: Format.networkThroughput(sample.down))
-        case .networkUp: return StatReading(compact: Format.networkThroughput(sample.up))
+        case .networkDown: return readRate(\.received)
+        case .networkUp: return readRate(\.sent)
         default: return .unavailable
         }
     }
 
-    private func sampleRates() -> (down: Double, up: Double)? {
-        lock.lock(); defer { lock.unlock() }
-
-        guard let totals = Self.cumulativeBytes() else { return nil }
-        let now = Date()
-        defer { previous = (totals.down, totals.up, now) }
-
-        guard let previous else { return (0, 0) }
-        let elapsed = now.timeIntervalSince(previous.time)
-        guard elapsed > 0.1 else { return rates }
-
-        // Counters reset when an interface goes down, so clamp at zero rather
-        // than reporting a negative rate.
-        rates = (
-            down: max(0, totals.down - previous.down) / elapsed,
-            up: max(0, totals.up - previous.up) / elapsed
-        )
-        return rates
+    private func readRate(_ direction: KeyPath<RateMeter.Rate, Double>) -> StatReading {
+        switch sampleRates() {
+        case .failed: return .unavailable
+        case .measuring: return .measuring
+        case .rate(let rate): return StatReading(compact: Format.networkThroughput(rate[keyPath: direction]))
+        }
     }
 
-    private static func cumulativeBytes() -> (down: Double, up: Double)? {
-        var addresses: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&addresses) == 0, let first = addresses else { return nil }
-        defer { freeifaddrs(addresses) }
+    private func sampleRates() -> RateMeter.Result {
+        lock.lock(); defer { lock.unlock() }
+        return meter.update(Self.cumulativeBytes())
+    }
 
-        var down = 0.0
-        var up = 0.0
+    /// Lifetime byte counters per physical interface.
+    ///
+    /// Read through the interface MIB because it is the only source that gives
+    /// this app the full 64-bit counters. `getifaddrs` is 32-bit by design, and
+    /// macOS truncates the nominally 64-bit `NET_RT_IFLIST2` to 32 bits for
+    /// third-party processes (measured: 2,293,838,848 where `netstat` showed
+    /// 45,243,512,181). Either way each 4 GB wrap read as zero traffic.
+    static func cumulativeBytes() -> [String: RateMeter.Counters]? {
+        guard let interfaces = if_nameindex() else { return nil }
+        defer { if_freenameindex(interfaces) }
 
-        for pointer in sequence(first: first, next: { $0.pointee.ifa_next }) {
-            let interface = pointer.pointee
+        var totals: [String: RateMeter.Counters] = [:]
+        var entry = interfaces
+        while entry.pointee.if_index != 0, let rawName = entry.pointee.if_name {
+            defer { entry += 1 }
 
-            // if_data lives on the AF_LINK entry; other address families for the
-            // same interface would double-count.
-            guard interface.ifa_addr?.pointee.sa_family == UInt8(AF_LINK) else { continue }
+            let name = String(cString: rawName)
+            guard !isVirtual(name) else { continue }
 
-            let name = String(cString: interface.ifa_name)
-            // Loopback and virtual interfaces aren't real network traffic.
-            guard !name.hasPrefix("lo"), !name.hasPrefix("gif"), !name.hasPrefix("stf"),
-                  !name.hasPrefix("bridge"), !name.hasPrefix("utun") else { continue }
+            var mib: [Int32] = [
+                CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA,
+                Int32(entry.pointee.if_index), IFDATA_GENERAL
+            ]
+            var data = ifmibdata()
+            var size = MemoryLayout<ifmibdata>.size
+            guard sysctl(&mib, UInt32(mib.count), &data, &size, nil, 0) == 0 else { continue }
 
-            guard let data = interface.ifa_data?.assumingMemoryBound(to: if_data.self) else { continue }
-            down += Double(data.pointee.ifi_ibytes)
-            up += Double(data.pointee.ifi_obytes)
+            totals[name] = .init(
+                received: data.ifmd_data.ifi_ibytes, sent: data.ifmd_data.ifi_obytes
+            )
         }
+        return totals.isEmpty ? nil : totals
+    }
 
-        return (down, up)
+    /// Loopback and virtual interfaces aren't real network traffic, or repeat
+    /// what a physical interface already counted.
+    private static func isVirtual(_ name: String) -> Bool {
+        ["lo", "gif", "stf", "bridge", "utun"].contains { name.hasPrefix($0) }
     }
 }
