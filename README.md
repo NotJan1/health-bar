@@ -86,7 +86,8 @@ Open with **⌘,**, the gear button at the bottom of the panel, or `⋯ › Sett
 - **Update speed** — Fast, Normal, or Battery saver. This scales every stat's
   base interval rather than overriding it, so cheap counters stay more frequent
   than expensive sensor reads. It also changes the polling timer itself, so
-  Battery saver genuinely wakes the run loop less often.
+  Battery saver genuinely wakes the run loop less often. While the panel is
+  closed, only the stats in the menu bar are read at all.
 - **Switch to Fast on the power adapter** (off by default) and **Switch to
   Battery saver in Low Power Mode** (on by default). Both are event-driven —
   `IOPSNotification` for the adapter, `NSProcessInfoPowerStateDidChange` for
@@ -112,7 +113,7 @@ Open with **⌘,**, the gear button at the bottom of the panel, or `⋯ › Sett
 ## How it gets the data
 
 - **CPU, memory, network, uptime, processes** — `host_processor_info`,
-  `host_statistics64`, `getifaddrs`, `libproc`.
+  `host_statistics64`, `sysctl`, `libproc`.
 - **P/E core split** — read from the IODeviceTree, where each `cpu@N` node
   publishes `cluster-type` (`P`/`E`) and `logical-cpu-id`. Exact on any Apple
   Silicon generation, with a `hw.perflevelN` sysctl fallback.
@@ -194,6 +195,15 @@ To do this in CI instead, export the certificate as a `.p12`, base64-encode it,
 and store it alongside your Apple ID, team ID and app-specific password as
 repository secrets; the release workflow then imports it into a temporary
 keychain before signing.
+
+## Tests
+
+```bash
+swift test
+```
+
+Covers `HealthBarCore`: formatting, preferences, rates, sensor classification,
+polling and menu bar column widths. CI runs it on every pull request.
 
 ## Verifying a build
 
