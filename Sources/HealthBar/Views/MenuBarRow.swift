@@ -94,10 +94,15 @@ struct MenuBarRow {
 
     /// Height of the drawn row.
     ///
-    /// Kept under the menu bar's own thickness (22 pt): AppKit scales a status
-    /// item image down to fit, and an oversized image therefore renders the
-    /// text smaller than the font asks for.
-    static let contentHeight: CGFloat = 18
+    /// Grows with the font, since a fixed 18 pt cut the top and bottom off
+    /// text at the larger sizes Settings offers. Never taller than the menu
+    /// bar's own thickness (22 pt): AppKit scales an oversized status item
+    /// image down to fit, which renders the text smaller than the font asks for.
+    /// The largest size offered, 18 pt, needs 21.2 pt.
+    var contentHeight: CGFloat {
+        let lineHeight = ceil(font.ascender - font.descender)
+        return min(max(18, lineHeight), NSStatusBar.system.thickness)
+    }
 
     /// Renders the row to an image.
     ///
@@ -123,7 +128,7 @@ struct MenuBarRow {
             + gutterWidth * gutters
             + width(of: overflowText)
 
-        let height = Self.contentHeight
+        let height = contentHeight
         let size = NSSize(width: max(totalWidth, 1), height: height)
         let font = self.font
 
