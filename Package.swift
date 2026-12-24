@@ -22,6 +22,11 @@ let package = Package(
             name: "smcprobe",
             dependencies: ["HealthBarCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "HealthBarCoreTests",
+            dependencies: ["HealthBarCore"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]
 )
