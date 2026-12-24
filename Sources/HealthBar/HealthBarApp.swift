@@ -6,15 +6,20 @@ import HealthBarCore
 struct HealthBarApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
-    @ObservedObject private var engine = AppState.shared.engine
-    @ObservedObject private var preferences = AppState.shared.preferences
-    @ObservedObject private var settings = AppState.shared.settings
+    // Not observed here: each view observes the feed it shows, so a new menu
+    // bar reading doesn't re-evaluate the scene and the panel with it.
+    private let state = AppState.shared
 
     var body: some Scene {
         MenuBarExtra {
-            ExpandedView(engine: engine, preferences: preferences)
+            ExpandedView(feed: state.engine.panelFeed, preferences: state.preferences)
+                .background(WindowVisibilityReader { state.engine.isPanelOpen = $0 })
         } label: {
-            MenuBarLabel(engine: engine, preferences: preferences, settings: settings)
+            MenuBarLabel(
+                feed: state.engine.menuBarFeed,
+                preferences: state.preferences,
+                settings: state.settings
+            )
         }
         .menuBarExtraStyle(.window)
         .commands {

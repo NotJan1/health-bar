@@ -1,15 +1,63 @@
 import Foundation
 import Combine
 
-/// Polls every available stat on a background queue and publishes the readings
-/// on the main queue.
+/// The readings one part of the UI is showing.
+///
+/// The menu bar row and the panel each have their own, so a change to a stat
+/// only one of them shows does not redraw the other.
+@MainActor
+public final class ReadingFeed: ObservableObject {
+    @Published public private(set) var readings: [StatID: StatReading] = [:]
+
+    public func reading(for stat: StatID) -> StatReading {
+        readings[stat] ?? .unavailable
+    }
+
+    /// Publishes only when something differs; assigning an equal value would
+    /// still redraw every observer.
+    fileprivate func update(_ new: [StatID: StatReading]) {
+        if new != readings { readings = new }
+    }
+}
+
+/// Polls the stats that are on screen on a background queue and publishes the
+/// readings on the main queue.
+///
+/// With the panel closed that is only the menu bar row. `MenuBarExtra` keeps
+/// the panel's view alive while its window is hidden, so publishing to it then
+/// would lay out the whole list for nobody.
 ///
 /// Each stat re-reads at its own interval (`StatID.refreshInterval`) so cheap
 /// counters stay responsive without dragging expensive sensor reads along with
 /// them — the monitor should not itself be a meaningful load.
 @MainActor
-public final class StatsEngine: ObservableObject {
-    @Published public private(set) var readings: [StatID: StatReading] = [:]
+public final class StatsEngine {
+    public let menuBarFeed = ReadingFeed()
+    public let panelFeed = ReadingFeed()
+
+    /// The last reading of every stat, on screen or not.
+    private var readings: [StatID: StatReading] = [:]
+
+    /// The stats drawn in the menu bar row, which are always polled.
+    public var menuBarStats: [StatID] = [] {
+        didSet {
+            guard menuBarStats != oldValue else { return }
+            publish()
+            if isRunning { refresh(force: false) }
+        }
+    }
+
+    /// Whether the panel is on screen, and so whether every stat is polled.
+    public var isPanelOpen = false {
+        didSet {
+            guard isPanelOpen != oldValue else { return }
+            Log.info("panel \(isPanelOpen ? "opened" : "closed")")
+            publish()
+            // Everything at once, so related stats (total CPU and its core
+            // split) are sampled together and agree with each other.
+            if isPanelOpen, isRunning { refresh(force: true) }
+        }
+    }
 
     /// Stats whose underlying hardware exists on this Mac, in canonical order.
     public private(set) var availableStats: [StatID] = []
@@ -38,6 +86,7 @@ public final class StatsEngine: ObservableObject {
         for stat in availableStats {
             readings[stat] = .unavailable
         }
+        publish()
     }
 
     public var isRunning: Bool { timer != nil }
@@ -75,7 +124,8 @@ public final class StatsEngine: ObservableObject {
         // overriding it, so the relative pacing of cheap vs expensive reads is
         // preserved.
         let multiplier = RuntimeSettings.refreshMultiplier
-        let due = availableStats.filter { stat in
+        let onScreen = isPanelOpen ? availableStats : availableStats.filter(menuBarStats.contains)
+        let due = onScreen.filter { stat in
             guard !force else { return true }
             guard let last = lastRead[stat] else { return true }
             return now.timeIntervalSince(last) >= stat.refreshInterval * multiplier
@@ -99,14 +149,19 @@ public final class StatsEngine: ObservableObject {
     private func apply(_ fresh: [StatID: StatReading]) {
         for (stat, reading) in fresh {
             readings[stat] = reading
+            // A rate with only a baseline: read again on the next tick rather
+            // than leaving "…" up for a whole interval.
+            if reading == .measuring { lastRead[stat] = nil }
             if !reading.isAvailable, !loggedFailures.contains(stat) {
                 loggedFailures.insert(stat)
                 Log.warning("stat \(stat.rawValue) unreadable; showing placeholder")
             }
         }
+        publish()
     }
 
-    public func reading(for stat: StatID) -> StatReading {
-        readings[stat] ?? .unavailable
+    private func publish() {
+        menuBarFeed.update(readings.filter { menuBarStats.contains($0.key) })
+        if isPanelOpen { panelFeed.update(readings) }
     }
 }

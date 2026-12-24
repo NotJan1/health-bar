@@ -8,7 +8,7 @@ import HealthBarCore
 /// an abbreviated label plus the value per stat and caps how many it will draw
 /// (see the "row too narrow" edge case) rather than pushing other items off.
 struct MenuBarLabel: View {
-    @ObservedObject var engine: StatsEngine
+    @ObservedObject var feed: ReadingFeed
     @ObservedObject var preferences: Preferences
     @ObservedObject var settings: AppSettings
 
@@ -25,7 +25,7 @@ struct MenuBarLabel: View {
             // .monospacedDigit on its label, so text-based layout resized the
             // status item every time a digit changed and nudged neighbouring
             // menu bar items. See MenuBarRow.image(readings:).
-            Image(nsImage: row.image(readings: { engine.reading(for: $0).compactText }))
+            Image(nsImage: row.image(readings: { feed.reading(for: $0).compactText }))
         }
     }
 

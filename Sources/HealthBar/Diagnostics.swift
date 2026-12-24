@@ -62,7 +62,7 @@ enum Diagnostics {
     private static func captureExpandedView(to path: String) {
         let state = AppState.shared
         capture(
-            ExpandedView(engine: state.engine, preferences: state.preferences),
+            ExpandedView(feed: state.engine.panelFeed, preferences: state.preferences),
             size: NSSize(width: 380, height: 470),
             to: path
         )
@@ -247,11 +247,14 @@ enum Diagnostics {
         emit("\n=== available stats: \(state.engine.availableStats.count) ===")
         emit("menu bar row: \(state.preferences.menuBarStats.map(\.rawValue).joined(separator: ", "))")
 
+        // The real panel is closed, so poll everything as if it were open.
+        state.engine.isPanelOpen = true
+
         for cycle in 1...cycles {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             emit("\n--- sample \(cycle) --- status item width: \(statusItemWidth.map(String.init) ?? "?")")
             for stat in state.preferences.order {
-                let reading = state.engine.reading(for: stat)
+                let reading = state.engine.panelFeed.reading(for: stat)
                 let marker = state.preferences.isVisible(stat) ? "*" : " "
                 emit(String(
                     format: "%@ %-24@ %-14@ | %@",

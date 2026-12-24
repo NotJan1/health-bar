@@ -5,7 +5,7 @@ import HealthBarCore
 /// not, with a live value (R3); a toggle for menu bar visibility (R4); and
 /// drag-to-reorder over the whole list (R5).
 struct ExpandedView: View {
-    @ObservedObject var engine: StatsEngine
+    @ObservedObject var feed: ReadingFeed
     @ObservedObject var preferences: Preferences
 
     var body: some View {
@@ -18,7 +18,7 @@ struct ExpandedView: View {
                 ForEach(preferences.order, id: \.self) { stat in
                     StatRow(
                         stat: stat,
-                        reading: engine.reading(for: stat),
+                        reading: feed.reading(for: stat),
                         isVisible: preferences.isVisible(stat),
                         toggle: { preferences.toggle(stat) }
                     )
