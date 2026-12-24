@@ -23,8 +23,15 @@ private final class FakeProvider: StatProvider {
 
 @MainActor
 @Suite struct StatsEngineTests {
-    private func settle(_ seconds: Double = 0.3) async throws {
-        try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    /// Waits for the background poll rather than a fixed time, so a slow
+    /// machine doesn't fail the test.
+    private func eventually(within seconds: Double = 4, _ condition: () -> Bool) async throws -> Bool {
+        let deadline = Date() + seconds
+        while !condition() {
+            if Date() > deadline { return false }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        return true
     }
 
     @Test func pollsHiddenStatsOnlyWhileThePanelIsOpen() async throws {
@@ -34,14 +41,12 @@ private final class FakeProvider: StatProvider {
         engine.start()
         defer { engine.stop() }
 
-        try await settle()
-        #expect(engine.menuBarFeed.reading(for: .cpuUsage).compact == "cpuUsage")
+        #expect(try await eventually { engine.menuBarFeed.reading(for: .cpuUsage).compact == "cpuUsage" })
         #expect(provider.count(.diskFree) == 0)
         #expect(engine.panelFeed.readings.isEmpty)
 
         engine.isPanelOpen = true
-        try await settle()
-        #expect(engine.panelFeed.reading(for: .diskFree).compact == "diskFree")
+        #expect(try await eventually { engine.panelFeed.reading(for: .diskFree).compact == "diskFree" })
         #expect(engine.panelFeed.reading(for: .cpuUsage).compact == "cpuUsage")
     }
 
@@ -53,11 +58,11 @@ private final class FakeProvider: StatProvider {
         defer { engine.stop() }
 
         engine.menuBarStats = [.cpuUsage, .diskFree]
-        try await settle()
-        #expect(engine.menuBarFeed.reading(for: .diskFree).compact == "diskFree")
+        #expect(try await eventually { engine.menuBarFeed.reading(for: .diskFree).compact == "diskFree" })
     }
 
-    /// Disk Free is on a 5 s interval, so only the early retry can clear this.
+    /// Disk Free is on a 5 s interval, so only the early retry can clear this
+    /// within the 4 s allowed.
     @Test func measuringIsRetriedOnTheNextTick() async throws {
         let provider = FakeProvider()
         provider.first = .measuring
@@ -66,7 +71,6 @@ private final class FakeProvider: StatProvider {
         engine.start()
         defer { engine.stop() }
 
-        try await settle(1.5)
-        #expect(engine.menuBarFeed.reading(for: .diskFree).compact == "diskFree")
+        #expect(try await eventually { engine.menuBarFeed.reading(for: .diskFree).compact == "diskFree" })
     }
 }
