@@ -66,7 +66,7 @@ Quit from the `⋯` menu at the bottom of the panel.
 | Network | Up and down throughput |
 | Power | Battery level, time remaining, health, cycle count, system power draw |
 | Thermal | Fan speed, thermal state |
-| System | Uptime, top process by CPU, top process by memory |
+| System | Uptime, your top process by CPU, your top process by memory |
 
 Stats whose hardware isn't present are hidden rather than shown as a dead value —
 a fanless Mac has no fan row at all, a desktop has no battery rows. A stat that
@@ -219,6 +219,9 @@ a few cycles, and exits. Useful env vars:
 
 ## Known limitations
 
+- **Top process covers your own processes only.** macOS doesn't let an
+  unprivileged app read CPU or memory for processes owned by the system, so
+  WindowServer or `kernel_task` never appear even when they are the busiest.
 - **Battery health** reads 92.8% where System Settings says 96%. Both are
   computed from `NominalChargeCapacity / DesignCapacity`-style figures, but
   Apple applies its own calibration on Apple Silicon that isn't exposed through

@@ -52,8 +52,8 @@ public enum StatID: String, CaseIterable, Codable, Sendable {
         case .powerDraw: return "Power Draw"
         case .thermalState: return "Thermal State"
         case .uptime: return "Uptime"
-        case .topProcessCPU: return "Top Process (CPU)"
-        case .topProcessMemory: return "Top Process (RAM)"
+        case .topProcessCPU: return "Your Top Process (CPU)"
+        case .topProcessMemory: return "Your Top Process (RAM)"
         }
     }
 
