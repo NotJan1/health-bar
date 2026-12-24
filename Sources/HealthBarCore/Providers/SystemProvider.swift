@@ -19,10 +19,9 @@ public final class SystemProvider: StatProvider {
     }
 
     private func readUptime() -> StatReading {
-        let seconds = ProcessInfo.processInfo.systemUptime
-        guard seconds > 0 else { return .unavailable }
+        guard let booted = SystemInfo.bootTime else { return .unavailable }
+        let seconds = Date().timeIntervalSince(booted)
 
-        let booted = Date(timeIntervalSinceNow: -seconds)
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short

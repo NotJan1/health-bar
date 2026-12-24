@@ -24,6 +24,18 @@ public enum SystemInfo {
         return value
     }
 
+    /// When the Mac last started.
+    ///
+    /// Not derived from `ProcessInfo.systemUptime`: that clock stops while the
+    /// machine sleeps, so on a laptop it reported 5 days up when the last boot
+    /// was 38 days ago.
+    public static var bootTime: Date? {
+        var value = timeval()
+        var size = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.boottime", &value, &size, nil, 0) == 0, value.tv_sec > 0 else { return nil }
+        return Date(timeIntervalSince1970: Double(value.tv_sec) + Double(value.tv_usec) / 1_000_000)
+    }
+
     /// e.g. "Apple M4"
     public static let chipBrand: String = sysctlString("machdep.cpu.brand_string") ?? "Unknown"
 
