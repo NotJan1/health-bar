@@ -68,6 +68,15 @@ struct MenuBarRow {
 
     var width: CGFloat { width(of: widestText) }
 
+    /// The row as a screen reader should say it. The row is a picture, so
+    /// without this VoiceOver has nothing to read. Full names, because "PRS"
+    /// and "▲C" mean nothing spoken.
+    func spoken(_ value: (StatID) -> String) -> String {
+        var parts = stats.map { "\($0.title) \(value($0))" }
+        if overflow > 0 { parts.append("and \(overflow) more") }
+        return "Health Bar: " + parts.joined(separator: ", ")
+    }
+
     // MARK: - Drawing
 
     /// One stat's fixed column: a label, then a value in a space wide enough
@@ -183,6 +192,9 @@ struct MenuBarRow {
             return true
         }
         image.isTemplate = true
+        image.accessibilityDescription = spoken { stat in
+            drawn.first { $0.column.stat == stat }?.value ?? ""
+        }
         return image
     }
 }

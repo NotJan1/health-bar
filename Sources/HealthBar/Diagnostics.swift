@@ -175,6 +175,15 @@ enum Diagnostics {
             }
         }
 
+        // The label sits on the image or the button depending on macOS version,
+        // so report every one found.
+        func labels(_ view: NSView) -> [String] {
+            [view.accessibilityLabel(), (view as? NSButton)?.image?.accessibilityDescription]
+                .compactMap { $0 }.filter { !$0.isEmpty } + view.subviews.flatMap(labels)
+        }
+        let spoken = Set(statusWindows.compactMap(\.contentView).flatMap(labels))
+        emit("spoken label: \(spoken.isEmpty ? "!! none" : spoken.sorted().joined(separator: " | "))")
+
         // Width stability, checked with synthetic values rather than by
         // generating real load to make a number change digits.
         let state0 = AppState.shared
