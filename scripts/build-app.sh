@@ -16,16 +16,21 @@ CONFIG="${1:-debug}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$ROOT/build/Health Bar.app"
 BUNDLE_ID="com.healthbar.HealthBar"
+
+# Before the version lookup: git describe has to read this repository, not
+# whichever one the script happened to be called from.
+cd "$ROOT"
+
 # Derived from the git tag so a release and the version inside the bundle can
 # never disagree. Override for one-off builds with VERSION=1.2.3 ./build-app.sh
 if [ -z "${VERSION:-}" ]; then
-  VERSION="$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')"
+  # `|| true` matters: with `set -e` and pipefail, finding no tag would abort
+  # the script here instead of reaching the fallback.
+  VERSION="$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')" || true
   # Untagged working build — deliberately not 1.0, so a dev build is never
   # mistaken for a release.
   [ -z "$VERSION" ] && VERSION="0.0.0"
 fi
-
-cd "$ROOT"
 
 echo "==> swift build -c $CONFIG"
 swift build -c "$CONFIG" --product HealthBar

@@ -66,7 +66,7 @@ Quit from the `⋯` menu at the bottom of the panel.
 | Network | Up and down throughput |
 | Power | Battery level, time remaining, health, cycle count, system power draw |
 | Thermal | Fan speed, thermal state |
-| System | Uptime, top process by CPU, top process by memory |
+| System | Uptime, your top process by CPU, your top process by memory |
 
 Stats whose hardware isn't present are hidden rather than shown as a dead value —
 a fanless Mac has no fan row at all, a desktop has no battery rows. A stat that
@@ -86,7 +86,8 @@ Open with **⌘,**, the gear button at the bottom of the panel, or `⋯ › Sett
 - **Update speed** — Fast, Normal, or Battery saver. This scales every stat's
   base interval rather than overriding it, so cheap counters stay more frequent
   than expensive sensor reads. It also changes the polling timer itself, so
-  Battery saver genuinely wakes the run loop less often.
+  Battery saver genuinely wakes the run loop less often. While the panel is
+  closed, only the stats in the menu bar are read at all.
 - **Switch to Fast on the power adapter** (off by default) and **Switch to
   Battery saver in Low Power Mode** (on by default). Both are event-driven —
   `IOPSNotification` for the adapter, `NSProcessInfoPowerStateDidChange` for
@@ -112,7 +113,7 @@ Open with **⌘,**, the gear button at the bottom of the panel, or `⋯ › Sett
 ## How it gets the data
 
 - **CPU, memory, network, uptime, processes** — `host_processor_info`,
-  `host_statistics64`, `getifaddrs`, `libproc`.
+  `host_statistics64`, `sysctl`, `libproc`.
 - **P/E core split** — read from the IODeviceTree, where each `cpu@N` node
   publishes `cluster-type` (`P`/`E`) and `logical-cpu-id`. Exact on any Apple
   Silicon generation, with a `hw.perflevelN` sysctl fallback.
@@ -129,7 +130,8 @@ SMC keys on Apple Silicon are undocumented and differ per chip generation, so
 Health Bar does not ship a per-chip key table. It enumerates the keys the SMC
 itself reports at startup and classifies them by family prefix (`Tp`/`Te`
 processor, `Tg` graphics, `TB*T` battery, `F*Ac` fan), keeping only keys that
-return a plausible reading.
+return a plausible reading. The one exception is the M3 generation, which reports
+its performance cores and graphics under `Tf`.
 
 Reading SMC keys needs no elevated privileges. Only *writing* them (fan control)
 does, and Health Bar never writes.
@@ -194,6 +196,15 @@ and store it alongside your Apple ID, team ID and app-specific password as
 repository secrets; the release workflow then imports it into a temporary
 keychain before signing.
 
+## Tests
+
+```bash
+swift test
+```
+
+Covers `HealthBarCore`: formatting, preferences, rates, sensor classification,
+polling and menu bar column widths. CI runs it on every pull request.
+
 ## Verifying a build
 
 The menu bar can't be screenshotted without Screen Recording permission, so the
@@ -219,6 +230,9 @@ a few cycles, and exits. Useful env vars:
 
 ## Known limitations
 
+- **Top process covers your own processes only.** macOS doesn't let an
+  unprivileged app read CPU or memory for processes owned by the system, so
+  WindowServer or `kernel_task` never appear even when they are the busiest.
 - **Battery health** reads 92.8% where System Settings says 96%. Both are
   computed from `NominalChargeCapacity / DesignCapacity`-style figures, but
   Apple applies its own calibration on Apple Silicon that isn't exposed through
@@ -229,11 +243,11 @@ a few cycles, and exits. Useful env vars:
   distribution isn't possible for an app that reads sensors this way.
 - **Ad-hoc signed only.** Fine on the machine that built it. Sharing it with
   someone else would need a Developer ID signature and notarisation.
-- **Verified on an Apple M4 only.** It is not limited to that chip — the About
-  tab reports the chip it detected, it does not declare a requirement. Sensor
-  keys are enumerated from whatever SMC is present and the P/E core split comes
-  from the device tree, so no part of the app carries a per-chip table that
-  would need updating for a new generation.
+- **Verified on an Apple M4 only.** Sensor keys are enumerated from whatever SMC
+  is present and the P/E core split comes from the device tree, so other Apple
+  silicon should work. The M3 generation names its sensors differently; its
+  mapping follows the published [exelban/stats](https://github.com/exelban/stats)
+  key list and has not been checked on an M3.
 
 ## Attribution
 

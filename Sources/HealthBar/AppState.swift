@@ -51,6 +51,24 @@ final class AppState {
             DispatchQueue.main.async { self?.applyRefreshRate() }
         }
         .store(in: &cancellables)
+
+        Publishers.MergeMany(
+            preferences.$order.map { _ in () }.eraseToAnyPublisher(),
+            preferences.$visible.map { _ in () }.eraseToAnyPublisher(),
+            settings.$maxMenuBarStats.map { _ in () }.eraseToAnyPublisher()
+        )
+        .sink { [weak self] in
+            // Let the publisher finish before reading the new value.
+            DispatchQueue.main.async { self?.applyMenuBarStats() }
+        }
+        .store(in: &cancellables)
+        applyMenuBarStats()
+    }
+
+    /// Tells the engine what the row draws. Stats folded into "+N" are not
+    /// drawn, so they needn't be polled.
+    private func applyMenuBarStats() {
+        engine.menuBarStats = Array(preferences.menuBarStats.prefix(settings.maxMenuBarStats))
     }
 
     /// Called from `applicationDidFinishLaunching`.

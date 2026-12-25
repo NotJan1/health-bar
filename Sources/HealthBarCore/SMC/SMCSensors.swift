@@ -9,6 +9,7 @@ import Foundation
 ///
 ///   Tp** / Te**  processor die sensors (performance / efficiency clusters)
 ///   Tg**         graphics die sensors
+///   Tf**         M3 only: performance cores and graphics (see `group`)
 ///   TB*T         battery
 ///   Ts**         chassis "skin" sensors
 ///   F*Ac         fan actual RPM, FNum fan count
@@ -36,7 +37,26 @@ public final class SMCSensors {
     /// disconnected sensors or a misread type, and are dropped.
     private static let plausibleRange: ClosedRange<Double> = 10...125
 
+    enum Group { case cpu, gpu }
+
+    /// Which die sensor group a key belongs to, or nil if it is neither.
+    ///
+    /// The M3 generation is the exception to the prefix rule: it reports its
+    /// performance cores as `Tf0*`/`Tf4*` and its graphics as `Tf1*`/`Tf2*`.
+    /// Without this an M3 shows only its efficiency cores' temperature and no
+    /// GPU temperature. Taken from the key list in exelban/stats, not measured
+    /// on an M3, and limited to that chip because `Tf` is unknown elsewhere.
+    static func group(of key: String, chip: String) -> Group? {
+        if key.hasPrefix("Tp") || key.hasPrefix("Te") { return .cpu }
+        if key.hasPrefix("Tg") { return .gpu }
+        guard chip.split(separator: " ").contains("M3") else { return nil }
+        if key.hasPrefix("Tf0") || key.hasPrefix("Tf4") { return .cpu }
+        if key.hasPrefix("Tf1") || key.hasPrefix("Tf2") { return .gpu }
+        return nil
+    }
+
     private init() {
+        let chip = SystemInfo.chipBrand
         let keys = SMC.shared.allKeys()
 
         func liveKeys(matching predicate: (String) -> Bool) -> [String] {
@@ -46,8 +66,8 @@ public final class SMCSensors {
             }
         }
 
-        cpuTemperatureKeys = liveKeys { $0.hasPrefix("Tp") || $0.hasPrefix("Te") }
-        gpuTemperatureKeys = liveKeys { $0.hasPrefix("Tg") }
+        cpuTemperatureKeys = liveKeys { Self.group(of: $0, chip: chip) == .cpu }
+        gpuTemperatureKeys = liveKeys { Self.group(of: $0, chip: chip) == .gpu }
         batteryTemperatureKeys = liveKeys { $0.hasPrefix("TB") && $0.hasSuffix("T") }
 
         // F0Ac, F1Ac, … — "actual" RPM for fan N.

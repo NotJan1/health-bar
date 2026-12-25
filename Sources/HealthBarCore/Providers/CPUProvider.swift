@@ -4,6 +4,7 @@ public final class CPUProvider: StatProvider {
     private let usage = CPUUsage()
     private let lock = NSLock()
     private var latest: CPUUsage.Sample?
+    private var sampledAt = Date()
 
     public init() {
         // Prime the tick counters so the first real read has a baseline.
@@ -24,16 +25,9 @@ public final class CPUProvider: StatProvider {
     }
 
     public func read(_ id: StatID) -> StatReading {
-        lock.lock()
-        // All three stats come from one sample; re-sampling per stat would
-        // shrink the diff window and produce noise.
-        if id == .cpuUsage || latest == nil {
-            if let sample = usage.sample() { latest = sample }
-        }
-        let sample = latest
-        lock.unlock()
-
-        guard let sample else { return .unavailable }
+        let result = currentSample()
+        guard result.succeeded else { return .unavailable }
+        guard let sample = result.sample else { return .measuring }
 
         switch id {
         case .cpuUsage:
@@ -62,5 +56,26 @@ public final class CPUProvider: StatProvider {
         default:
             return .unavailable
         }
+    }
+
+    /// All three stats come from one sample; re-sampling per stat would shrink
+    /// the diff window and produce noise. Whichever is read first takes it,
+    /// since any subset of them may be on screen.
+    private func currentSample() -> (sample: CPUUsage.Sample?, succeeded: Bool) {
+        lock.lock(); defer { lock.unlock() }
+
+        let now = Date()
+        let age = now.timeIntervalSince(sampledAt)
+        if age < 0 || age > RateMeter.maximumInterval {
+            // Too old to describe the present: start a new baseline.
+            _ = usage.sample()
+            latest = nil
+            sampledAt = now
+        } else if age >= RateMeter.minimumInterval {
+            latest = usage.sample()
+            sampledAt = now
+            return (latest, latest != nil)
+        }
+        return (latest, true)
     }
 }

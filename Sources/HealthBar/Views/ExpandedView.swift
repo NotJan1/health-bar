@@ -5,7 +5,7 @@ import HealthBarCore
 /// not, with a live value (R3); a toggle for menu bar visibility (R4); and
 /// drag-to-reorder over the whole list (R5).
 struct ExpandedView: View {
-    @ObservedObject var engine: StatsEngine
+    @ObservedObject var feed: ReadingFeed
     @ObservedObject var preferences: Preferences
 
     var body: some View {
@@ -18,7 +18,7 @@ struct ExpandedView: View {
                 ForEach(preferences.order, id: \.self) { stat in
                     StatRow(
                         stat: stat,
-                        reading: engine.reading(for: stat),
+                        reading: feed.reading(for: stat),
                         isVisible: preferences.isVisible(stat),
                         toggle: { preferences.toggle(stat) }
                     )
@@ -41,6 +41,7 @@ struct ExpandedView: View {
         HStack {
             Image(systemName: "gauge.with.dots.needle.33percent")
                 .foregroundStyle(.tint)
+                .accessibilityHidden(true)
             Text("Health Bar")
                 .font(.headline)
             Spacer()
@@ -71,6 +72,7 @@ struct ExpandedView: View {
             // panel is closed but the app is active.
             .keyboardShortcut(",", modifiers: .command)
             .help("Settings (⌘,)")
+            .accessibilityLabel("Settings")
 
             Menu {
                 Button("Settings…") { SettingsWindow.shared.show() }
@@ -80,6 +82,7 @@ struct ExpandedView: View {
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
+            .accessibilityLabel("More")
             .menuStyle(.borderlessButton)
             .fixedSize()
         }
@@ -103,10 +106,15 @@ private struct StatRow: View {
             }
             .buttonStyle(.plain)
             .help(isVisible ? "Hide from menu bar" : "Show in menu bar")
+            // Named per stat: a list of identical "eye" buttons gives no clue
+            // which row each one belongs to.
+            .accessibilityLabel("Show \(stat.title) in menu bar")
+            .accessibilityValue(isVisible ? "On" : "Off")
 
             Image(systemName: stat.symbol)
                 .foregroundStyle(.secondary)
                 .frame(width: 18)
+                .accessibilityHidden(true)
 
             Text(stat.title)
                 .lineLimit(1)

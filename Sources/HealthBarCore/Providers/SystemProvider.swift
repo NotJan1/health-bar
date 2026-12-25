@@ -19,10 +19,9 @@ public final class SystemProvider: StatProvider {
     }
 
     private func readUptime() -> StatReading {
-        let seconds = ProcessInfo.processInfo.systemUptime
-        guard seconds > 0 else { return .unavailable }
+        guard let booted = SystemInfo.bootTime else { return .unavailable }
+        let seconds = Date().timeIntervalSince(booted)
 
-        let booted = Date(timeIntervalSinceNow: -seconds)
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
@@ -44,7 +43,10 @@ public final class SystemProvider: StatProvider {
     }
 
     private func readTopCPU() -> StatReading {
-        guard let top = processes.sample()?.byCPU.first else { return .unavailable }
+        guard let snapshot = processes.sample() else { return .unavailable }
+        // CPU share needs two samples. Until then every process ties at 0%, and
+        // naming whichever sorted first would be noise.
+        guard let top = snapshot.byCPU?.first else { return .measuring }
         let percent = String(format: "%.0f%%", top.cpuFraction * 100)
         return StatReading(
             compact: "\(Format.truncate(top.name, to: 10)) \(percent)",
@@ -61,7 +63,12 @@ public final class SystemProvider: StatProvider {
     }
 }
 
-/// Samples every process's CPU time and resident size via `libproc`.
+/// Samples CPU time and resident size via `libproc`, for the user's own
+/// processes only.
+///
+/// The kernel refuses `PROC_PIDTASKALLINFO` for processes owned by anyone else
+/// unless the caller is root, so WindowServer, kernel_task and other system
+/// processes can never appear here. The stat titles say "Your" for that reason.
 ///
 /// CPU time counters are cumulative, so a process's CPU share is only
 /// meaningful against the previous sample. Percentages are share-of-one-core,
@@ -75,7 +82,8 @@ final class ProcessSampler {
     }
 
     struct Snapshot {
-        let byCPU: [ProcessInfoEntry]
+        /// Nil until there are two samples to compare.
+        let byCPU: [ProcessInfoEntry]?
         let byMemory: [ProcessInfoEntry]
     }
 
@@ -98,13 +106,25 @@ final class ProcessSampler {
     /// Re-sampling more often than this just burns CPU walking the process
     /// table; both top-process stats share the result.
     private let minimumInterval: TimeInterval = 2.5
+    /// The second sample may come sooner, so the first real answer isn't held up.
+    private let firstInterval: TimeInterval = 0.9
 
     func sample() -> Snapshot? {
         lock.lock(); defer { lock.unlock() }
 
         let now = Date()
-        if let previousSampleTime, now.timeIntervalSince(previousSampleTime) < minimumInterval {
-            return cached
+        var elapsed = previousSampleTime.map { now.timeIntervalSince($0) } ?? 0
+        // A baseline from before a sleep, or from when nothing was asking,
+        // says nothing about the present. Start over.
+        if elapsed < 0 || elapsed > RateMeter.maximumInterval {
+            previousCPUTime = [:]
+            previousSampleTime = nil
+            cached = nil
+            elapsed = 0
+        }
+        if previousSampleTime != nil {
+            let wait = cached?.byCPU == nil ? firstInterval : minimumInterval
+            if elapsed < wait { return cached }
         }
 
         let pidCount = proc_listallpids(nil, 0)
@@ -115,7 +135,6 @@ final class ProcessSampler {
         let returned = proc_listallpids(&pids, byteSize)
         guard returned > 0 else { return cached }
 
-        let elapsed = previousSampleTime.map { now.timeIntervalSince($0) } ?? 0
         var currentCPUTime: [pid_t: UInt64] = [:]
         var entries: [ProcessInfoEntry] = []
 
@@ -155,7 +174,9 @@ final class ProcessSampler {
         guard !entries.isEmpty else { return cached }
 
         let snapshot = Snapshot(
-            byCPU: Array(entries.sorted { $0.cpuFraction > $1.cpuFraction }.prefix(5)),
+            byCPU: elapsed > 0
+                ? Array(entries.sorted { $0.cpuFraction > $1.cpuFraction }.prefix(5))
+                : nil,
             byMemory: Array(entries.sorted { $0.residentBytes > $1.residentBytes }.prefix(5))
         )
         cached = snapshot

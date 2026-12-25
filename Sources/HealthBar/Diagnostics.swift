@@ -62,7 +62,7 @@ enum Diagnostics {
     private static func captureExpandedView(to path: String) {
         let state = AppState.shared
         capture(
-            ExpandedView(engine: state.engine, preferences: state.preferences),
+            ExpandedView(feed: state.engine.panelFeed, preferences: state.preferences),
             size: NSSize(width: 380, height: 470),
             to: path
         )
@@ -175,6 +175,15 @@ enum Diagnostics {
             }
         }
 
+        // The label sits on the image or the button depending on macOS version,
+        // so report every one found.
+        func labels(_ view: NSView) -> [String] {
+            [view.accessibilityLabel(), (view as? NSButton)?.image?.accessibilityDescription]
+                .compactMap { $0 }.filter { !$0.isEmpty } + view.subviews.flatMap(labels)
+        }
+        let spoken = Set(statusWindows.compactMap(\.contentView).flatMap(labels))
+        emit("spoken label: \(spoken.isEmpty ? "!! none" : spoken.sorted().joined(separator: " | "))")
+
         // Width stability, checked with synthetic values rather than by
         // generating real load to make a number change digits.
         let state0 = AppState.shared
@@ -247,11 +256,14 @@ enum Diagnostics {
         emit("\n=== available stats: \(state.engine.availableStats.count) ===")
         emit("menu bar row: \(state.preferences.menuBarStats.map(\.rawValue).joined(separator: ", "))")
 
+        // The real panel is closed, so poll everything as if it were open.
+        state.engine.isPanelOpen = true
+
         for cycle in 1...cycles {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             emit("\n--- sample \(cycle) --- status item width: \(statusItemWidth.map(String.init) ?? "?")")
             for stat in state.preferences.order {
-                let reading = state.engine.reading(for: stat)
+                let reading = state.engine.panelFeed.reading(for: stat)
                 let marker = state.preferences.isVisible(stat) ? "*" : " "
                 emit(String(
                     format: "%@ %-24@ %-14@ | %@",

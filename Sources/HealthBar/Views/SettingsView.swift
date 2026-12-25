@@ -222,7 +222,7 @@ private struct AboutSettings: View {
                 // The chip is detected, not required: sensor keys are read from
                 // whatever chip is present, so this line describes this Mac
                 // rather than a supported-hardware list.
-                Text("Sensors detected automatically · works on any Apple silicon Mac")
+                Text("Sensors detected automatically · tested on Apple M4")
                     .foregroundStyle(.tertiary)
             }
             .font(.caption)

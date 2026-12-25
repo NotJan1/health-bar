@@ -68,6 +68,15 @@ struct MenuBarRow {
 
     var width: CGFloat { width(of: widestText) }
 
+    /// The row as a screen reader should say it. The row is a picture, so
+    /// without this VoiceOver has nothing to read. Full names, because "PRS"
+    /// and "▲C" mean nothing spoken.
+    func spoken(_ value: (StatID) -> String) -> String {
+        var parts = stats.map { "\($0.title) \(value($0))" }
+        if overflow > 0 { parts.append("and \(overflow) more") }
+        return "Health Bar: " + parts.joined(separator: ", ")
+    }
+
     // MARK: - Drawing
 
     /// One stat's fixed column: a label, then a value in a space wide enough
@@ -94,10 +103,15 @@ struct MenuBarRow {
 
     /// Height of the drawn row.
     ///
-    /// Kept under the menu bar's own thickness (22 pt): AppKit scales a status
-    /// item image down to fit, and an oversized image therefore renders the
-    /// text smaller than the font asks for.
-    static let contentHeight: CGFloat = 18
+    /// Grows with the font, since a fixed 18 pt cut the top and bottom off
+    /// text at the larger sizes Settings offers. Never taller than the menu
+    /// bar's own thickness (22 pt): AppKit scales an oversized status item
+    /// image down to fit, which renders the text smaller than the font asks for.
+    /// The largest size offered, 18 pt, needs 21.2 pt.
+    var contentHeight: CGFloat {
+        let lineHeight = ceil(font.ascender - font.descender)
+        return min(max(18, lineHeight), NSStatusBar.system.thickness)
+    }
 
     /// Renders the row to an image.
     ///
@@ -123,7 +137,7 @@ struct MenuBarRow {
             + gutterWidth * gutters
             + width(of: overflowText)
 
-        let height = Self.contentHeight
+        let height = contentHeight
         let size = NSSize(width: max(totalWidth, 1), height: height)
         let font = self.font
 
@@ -178,6 +192,9 @@ struct MenuBarRow {
             return true
         }
         image.isTemplate = true
+        image.accessibilityDescription = spoken { stat in
+            drawn.first { $0.column.stat == stat }?.value ?? ""
+        }
         return image
     }
 }
